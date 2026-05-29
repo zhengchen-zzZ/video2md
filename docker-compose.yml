@@ -1,0 +1,27 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 5
+
+  backend:
+    build: ./apps/backend
+    ports:
+      - "8000:8000"
+    env_file: ./apps/backend/.env
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: ./apps/backend
+    command: celery -A app.celery_app worker --pool=gevent --concurrency=20 --prefetch-multiplier=1 --loglevel=info
+    env_file: ./apps/backend/.env
+    depends_on:
+      redis:
+        condition: service_healthy
